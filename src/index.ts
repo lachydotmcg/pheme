@@ -41,7 +41,8 @@ program
   .command('run [feedId]')
   .description('Generate and deliver a feed right now (ignores the schedule)')
   .option('-a, --all', 'Run every enabled feed')
-  .action(run((id: string | undefined, opts: { all?: boolean }) => runCommand(id, opts)));
+  .option('-j, --json', 'Output digest as JSON (suppresses spinner and human-readable output)')
+  .action(run((id: string | undefined, opts: { all?: boolean; json?: boolean }) => runCommand(id, opts)));
 
 program
   .command('start')

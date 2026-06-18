@@ -10,7 +10,7 @@ import { fail, success, warn, info } from '../cli/ui.js';
  */
 export async function runCommand(
   id: string | undefined,
-  opts: { all?: boolean },
+  opts: { all?: boolean; json?: boolean },
 ): Promise<void> {
   const config = withEnvOverrides(await loadConfig());
 
@@ -33,25 +33,36 @@ export async function runCommand(
     return;
   }
 
+  const results: object[] = [];
+
   for (const feed of feeds) {
     if (opts.all && !feed.enabled) {
-      info(`Skipping disabled feed "${feed.name}".`);
+      if (!opts.json) info(`Skipping disabled feed "${feed.name}".`);
       continue;
     }
-    const spinner = ora(`Gathering news for ${chalk.bold(feed.name)}…`).start();
+
+    const spinner = opts.json ? null : ora(`Gathering news for ${chalk.bold(feed.name)}…`).start();
     const outcome = await runFeed(feed, config);
 
     if (outcome.error) {
-      spinner.fail(`${feed.name}: ${outcome.error}`);
+      spinner?.fail(`${feed.name}: ${outcome.error}`);
+      if (opts.json) results.push({ feed: feed.id, error: outcome.error });
       continue;
     }
-    spinner.succeed(
-      `${feed.name}: ${outcome.digest?.stories.length ?? 0} stories gathered`,
-    );
 
-    for (const d of outcome.deliveries) {
-      if (d.ok) success(`${d.target}: ${d.detail}`);
-      else warn(`${d.target} failed: ${d.detail}`);
+    spinner?.succeed(`${feed.name}: ${outcome.digest?.stories.length ?? 0} stories gathered`);
+
+    if (opts.json) {
+      results.push({ feed: feed.id, name: feed.name, digest: outcome.digest });
+    } else {
+      for (const d of outcome.deliveries) {
+        if (d.ok) success(`${d.target}: ${d.detail}`);
+        else warn(`${d.target} failed: ${d.detail}`);
+      }
     }
+  }
+
+  if (opts.json) {
+    process.stdout.write(JSON.stringify(results.length === 1 ? results[0] : results, null, 2) + '\n');
   }
 }
